@@ -19,8 +19,8 @@ function Footnote({ notes }: { notes: IBibleNote[] }) {
       accessibilityRole="button"
       accessibilityLabel="Footnote"
     >
-      {/* SWORD-sourced notes (e.g. the KJV's) have no key, so mark them with a dagger */}
-      <Text style={bibleStore.scaledFontSize(styles.text)}>{notes[0].key || '†'}</Text>
+      {/* keys are lettered per chapter when a chapter loads (see letterFootnotes) */}
+      <Text style={bibleStore.scaledFontSize(styles.text)}>{notes.map((note) => note.key).join(',')}</Text>
     </TouchableHighlight>
   )
 }

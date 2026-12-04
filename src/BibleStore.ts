@@ -220,6 +220,7 @@ class BibleStore {
       // a chapter without sections or paragraphs (e.g. CUV) arrives as bare phrases
       chapterContent = [{ title: '', type: 'section', contents: chapterContent }]
     }
+    letterFootnotes(chapterContent)
 
     runInAction(() => {
       this.nextRange = nextRange as IBibleReferenceRangeQuery | undefined
@@ -300,6 +301,29 @@ class BibleStore {
     return this.versionUid
   }
 
+}
+
+/** a, b, … z, aa, ab, … */
+function footnoteLetter(index: number): string {
+  const letter = String.fromCharCode(97 + (index % 26))
+  return index < 26 ? letter : footnoteLetter(Math.floor(index / 26) - 1) + letter
+}
+
+/**
+ * Gives keyless notes (SWORD modules such as the KJV carry none) letters in reading order,
+ * restarting each chapter, like a printed Bible. Notes that already have a key keep it.
+ */
+function letterFootnotes(contents: any[]) {
+  let next = 0
+  const visit = (items: any[]) => {
+    for (const item of items || []) {
+      for (const note of item.notes || []) {
+        if (!note.key) note.key = footnoteLetter(next++)
+      }
+      if (item.contents) visit(item.contents)
+    }
+  }
+  visit(contents)
 }
 
 export function isStrongsNumber(strong: string) {
