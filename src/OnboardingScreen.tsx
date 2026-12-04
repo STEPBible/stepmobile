@@ -1,8 +1,15 @@
 import React from 'react'
-import { View, Image, Dimensions, LayoutAnimation } from 'react-native'
+import {
+  Dimensions,
+  Image,
+  LayoutAnimation,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  ScrollView,
+  View,
+} from 'react-native'
 import { TouchableRipple } from 'react-native-paper'
-import { observer } from 'mobx-react/native'
-import Carousel, { Pagination } from 'react-native-snap-carousel'
+import { observer } from 'mobx-react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { FontFamily, Color, FontSize, Margin } from './Constants'
@@ -10,12 +17,11 @@ import Text from './Text'
 
 const DEVICE_WIDTH = Dimensions.get('window').width
 
-@observer
-export default class OnboardingScreen extends React.Component {
+class OnboardingScreen extends React.Component<any, any> {
   static navigationOptions = {
     headerShown: false,
   }
-  carousel: any
+  scrollView: any = null
 
   onboardingContent = [
     {
@@ -50,11 +56,15 @@ export default class OnboardingScreen extends React.Component {
     const isAtEnd = this.state.activeIndex === this.onboardingContent.length - 1
     if (isAtEnd) {
       this.props.navigation.navigate('OfflineLoading')
+      return
     }
-    this.carousel.snapToNext()
+    const nextIndex = Math.min(this.state.activeIndex + 1, this.onboardingContent.length - 1)
+    this.scrollView?.scrollTo({ x: nextIndex * DEVICE_WIDTH, animated: true })
+    this.setState({ ...this.state, activeIndex: nextIndex })
   }
 
-  onSnapToItem = activeIndex => {
+  onMomentumScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const activeIndex = Math.round(event.nativeEvent.contentOffset.x / DEVICE_WIDTH)
     this.setState({ ...this.state, activeIndex })
   }
 
@@ -65,26 +75,38 @@ export default class OnboardingScreen extends React.Component {
     return (
       <SafeAreaView style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
-          <Carousel
-            containerCustomStyle={{ flex: 1 }}
-            data={this.onboardingContent}
-            ref={c => {
-              this.carousel = c
+          <ScrollView
+            ref={(view) => {
+              this.scrollView = view
             }}
-            onSnapToItem={this.onSnapToItem}
-            renderItem={this.renderItem}
-            sliderWidth={DEVICE_WIDTH}
-            itemWidth={DEVICE_WIDTH}
-          />
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={this.onMomentumScrollEnd}
+            style={{ flex: 1 }}
+          >
+            {this.onboardingContent.map((item, index) => (
+              <View key={index} style={{ width: DEVICE_WIDTH }}>
+                {this.renderItem({ item })}
+              </View>
+            ))}
+          </ScrollView>
           <View style={{ flex: 0.3 }}>
-            <Pagination
-              activeDotIndex={this.state.activeIndex}
-              dotsLength={this.onboardingContent.length}
-              dotColor={Color.TYNDALE_BLUE}
-              dotStyle={{ height: 10, width: 10, borderRadius: 5 }}
-              inactiveDotColor={'#C4C4C4'}
-              inactiveDotScale={1}
-            />
+            <View style={{ flexDirection: 'row', justifyContent: 'center', paddingVertical: 24 }}>
+              {this.onboardingContent.map((_, index) => (
+                <View
+                  key={index}
+                  style={{
+                    height: 10,
+                    width: 10,
+                    borderRadius: 5,
+                    marginHorizontal: 6,
+                    backgroundColor:
+                      index === this.state.activeIndex ? Color.TYNDALE_BLUE : '#C4C4C4',
+                  }}
+                />
+              ))}
+            </View>
             <TouchableRipple
               onPress={this.onPressNext}
               style={{
@@ -114,7 +136,7 @@ export default class OnboardingScreen extends React.Component {
       </SafeAreaView>
     )
   }
-  renderItem({ item, index }) {
+  renderItem({ item }: { item: { image: any; title: string; body: string } }) {
     return (
       <View
         style={{
@@ -147,3 +169,5 @@ export default class OnboardingScreen extends React.Component {
     )
   }
 }
+
+export default observer(OnboardingScreen)

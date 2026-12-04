@@ -1,9 +1,5 @@
 import normalizeText from './normalizeText'
-import { Asset } from 'expo-asset'
-import { DefaultTheme } from 'react-native-paper'
-import Constants from 'expo-constants'
-import { Platform } from 'react-native'
-import * as FileSystem from 'expo-file-system'
+import { BundledDatabase } from './Database'
 
 export const Flags = {
   DEBUG: false,
@@ -57,16 +53,6 @@ export enum AsyncStorageKey {
   HAS_LAUNCHED = 'hasLaunched',
 }
 
-export const THEME = {
-  ...DefaultTheme,
-  fonts: {
-    regular: FontFamily.OPEN_SANS,
-    medium: FontFamily.OPEN_SANS_SEMIBOLD,
-    light: FontFamily.OPEN_SANS_LIGHT,
-    thin: FontFamily.OPEN_SANS_LIGHT,
-  },
-}
-
 export function getDebugStyles() {
   if (Flags.DEBUG) {
     return {
@@ -78,64 +64,54 @@ export function getDebugStyles() {
 }
 
 export const NAV_BAR_HEIGHT = 49
-export const IOS_STATUS_BAR_HEIGHT = 20
-export const STATUS_BAR_HEIGHT =
-  Platform.OS === 'ios' ? IOS_STATUS_BAR_HEIGHT : Constants.statusBarHeight
-
-export const SQLITE_DIRECTORY = `${FileSystem.documentDirectory}SQLite`
-export const TYPEORM_DEFAULT_DB_SIZE = 12288
 
 export interface BibleModule {
   uid: string
   title: string
-  filenamebase: string
-  filename: string
-  asset: Asset
+  database: BundledDatabase
   hebrewLexicons: string[]
   greekLexicons: string[]
 }
 
 export interface LexiconModule {
-  filenamebase: string
-  filename: string
-  asset: Asset
+  database: BundledDatabase
 }
 
+// Databases are built with BibleEngine's `importers/scripts/buildMobileDatabases.mts` and
+// copied into `assets/`. Bump the filename suffix whenever a bundled file changes.
 export const BIBLE_MODULES: BibleModule[] = [
   {
+    // Built from STEP's ESV_th module. The ESV is licensed to STEPBible and version 3.0 bundled
+    // it too; confirm the licence still covers new builds before shipping.
     uid: 'ESV',
     title: 'English Standard Version',
-    filenamebase: "esv",
-    filename: 'esv_v1.db',
-    asset: Asset.fromModule(require(`../assets/esv_v1.db`)),
+    database: { filename: 'esv_v2.db', assetId: require('../assets/esv_v2.db') },
     hebrewLexicons: ['@BdbMedDef'],
-    greekLexicons: ['@MounceMedDef']
+    greekLexicons: ['@MounceMedDef'],
   },
   {
     uid: '和合本 (简)',
     title: '和合本 (简体字)',
-    filenamebase: "cuvs",
-    filename: 'cuvs_v1.db',
-    asset: Asset.fromModule(require(`../assets/cuvs_v1.db`)),
+    database: { filename: 'cuvs_v2.db', assetId: require('../assets/cuvs_v2.db') },
     hebrewLexicons: ['@zh_Definition'],
-    greekLexicons: ['@zh_Definition']
+    greekLexicons: ['@zh_Definition'],
   },
   {
+    // Built from eBible.org's public-domain spaRV1909eb module, which has Strong's numbers.
     uid: 'RV1909',
     title: 'La Santa Biblia Reina-Valera 1909',
-    filenamebase: 'spaRV1909',
-    filename: 'spaRV1909_v1.db',
-    asset: Asset.fromModule(require(`../assets/spaRV1909_v1.db`)),
+    database: { filename: 'spaRV1909_v2.db', assetId: require('../assets/spaRV1909_v2.db') },
     hebrewLexicons: ['@es_Definition', '@BdbMedDef'],
-    greekLexicons: ['@es_Definition', '@MounceMedDef']
-  }
+    greekLexicons: ['@es_Definition', '@MounceMedDef'],
+  },
 ]
 
 export const LEXICON_MODULE: LexiconModule = {
-  filenamebase: 'lexicons',
-  filename: 'lexicons_v1.db',
-  asset: Asset.fromModule(require(`../assets/lexicons_v1.db`)),
+  database: { filename: 'lexicons_v2.db', assetId: require('../assets/lexicons_v2.db') },
 }
+
+/** Databases bundled by app version 3.0 (TypeORM schema), deleted on upgrade. */
+export const LEGACY_DATABASE_FILES = ['esv_v1.db', 'cuvs_v1.db', 'spaRV1909_v1.db', 'lexicons_v1.db']
 
 const testingColors = ['magenta', 'cyan', 'red', 'orange', 'green']
 

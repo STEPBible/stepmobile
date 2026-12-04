@@ -1,6 +1,6 @@
 import { IBibleContent, IBiblePhrase } from '@bible-engine/core'
 import { observe } from 'mobx'
-import { observer } from 'mobx-react/native'
+import { observer } from 'mobx-react'
 import React from 'react'
 import { Dimensions, FlatList, StyleSheet, View } from 'react-native'
 import { FAB } from 'react-native-paper'
@@ -14,25 +14,20 @@ import CrossReference from './CrossReference'
 import Footnote from './Footnote'
 import LoadingScreen from './LoadingScreen'
 import NavigationHeader from './NavigationHeader'
-import QuickSettings from './QuickSettings'
 import StrongsWord from './StrongsWord'
 import Text from './Text'
 
 
-@observer
-class HomeScreen extends React.Component<{}, {}> {
+class HomeScreen extends React.Component<any, any> {
   static navigationOptions = {
     headerShown: false,
   }
   flatListRef: any
-  settingsRef = React.createRef()
   itemNum = 0
 
   state = {
     fontScale: 1,
     chapterSections: [],
-    previousRange: {},
-    nextRange: {},
   }
 
   constructor(props) {
@@ -41,18 +36,11 @@ class HomeScreen extends React.Component<{}, {}> {
       const hasLaunched = !!value;
       if (!hasLaunched) {
         props.navigation.navigate('OfflineLoading')
-        bibleStore.loadSearchIndex()
       }
     })
   }
 
   async componentDidMount() {
-    observe(bibleStore, 'nextRange', (value) => {
-      this.setState({ ...this.state, previousRange: value.newValue })
-    })
-    observe(bibleStore, 'previousRange', (value) => {
-      this.setState({ ...this.state, previousRange: value.newValue })
-    })
     observe(bibleStore, 'chapterSections', (value) => {
       this.setState({ ...this.state, chapterSections: value.newValue })
       this.scrollToTop()
@@ -66,8 +54,6 @@ class HomeScreen extends React.Component<{}, {}> {
       ...this.state,
       fontScale: bibleStore.fontScale,
       chapterSections: bibleStore.chapterSections,
-      nextRange: bibleStore.nextRange,
-      previousRange: bibleStore.previousRange,
     })
   }
 
@@ -132,7 +118,6 @@ class HomeScreen extends React.Component<{}, {}> {
     return (
       <CrossReference
         crossReferences={content.crossReferences}
-        database={this.props.database}
       />
     )
   }
@@ -201,6 +186,10 @@ class HomeScreen extends React.Component<{}, {}> {
   }
 
   render() {
+    // read observables here: reads inside the safe-area Consumer's render prop aren't tracked
+    const showChapterButtons = bibleStore.fontsAreReady
+    const hasPreviousChapter = showChapterButtons && !!bibleStore.previousRange
+    const hasNextChapter = showChapterButtons && !!bibleStore.nextRange
     return (
       <SafeAreaInsetsContext.Consumer>
         {insets => (
@@ -209,8 +198,10 @@ class HomeScreen extends React.Component<{}, {}> {
             <NavigationHeader />
             <FlatList
               data={this.state.chapterSections}
-              ref={ref => (this.flatListRef = ref)}
-              renderItem={this.renderItem}
+              ref={ref => {
+          this.flatListRef = ref
+        }}
+              renderItem={this.renderFlatlistItem}
               bounces={false}
               keyExtractor={(item, index) => `flatlist-item-${index}`}
               contentContainerStyle={styles.container}
@@ -219,28 +210,19 @@ class HomeScreen extends React.Component<{}, {}> {
               ListEmptyComponent={LoadingScreen}
             />
             <FAB
-              visible={
-                bibleStore.fontsAreReady &&
-                !bibleStore.showSettings &&
-                !!this.state.previousRange
-              }
-              small
+              visible={hasPreviousChapter}
+              size="small"
               style={this.prevChapterButtonStyle(insets?.bottom || 0)}
               icon="chevron-left"
               onPress={bibleStore.goToPreviousChapter}
             />
             <FAB
-              visible={
-                bibleStore.fontsAreReady &&
-                !bibleStore.showSettings &&
-                !!this.state.nextRange
-              }
-              small
+              visible={hasNextChapter}
+              size="small"
               style={this.nextChapterButtonStyle(insets?.bottom || 0)}
               icon="chevron-right"
               onPress={bibleStore.goToNextChapter}
             />
-            <QuickSettings />
           </React.Fragment>
         )}
       </SafeAreaInsetsContext.Consumer>
@@ -326,4 +308,4 @@ const styles = StyleSheet.create({
   },
 })
 
-export default HomeScreen
+export default observer(HomeScreen)

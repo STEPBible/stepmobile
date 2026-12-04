@@ -5,7 +5,7 @@ import { ProgressBar } from 'react-native-paper'
 import { FontFamily, Color, FontSize, Margin } from './Constants'
 import Text from './Text'
 
-export default class OfflineLoadingScreen extends React.Component {
+export default class OfflineLoadingScreen extends React.Component<any, any> {
   static navigationOptions = {
     headerShown: false,
   }

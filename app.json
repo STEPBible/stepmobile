@@ -1,9 +1,7 @@
 {
   "expo": {
     "name": "STEP Bible",
-    "description": "",
     "slug": "step-bible",
-    "privacy": "unlisted",
     "platforms": [
       "ios",
       "android"
@@ -20,9 +18,6 @@
     "updates": {
       "enabled": false
     },
-    "assetBundlePatterns": [
-      "assets/*"
-    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.tyndale.step",
@@ -32,38 +27,18 @@
       "package": "com.tyndale.stepbible",
       "versionCode": 440030013
     },
-    "packagerOpts": {
-      "sourceExts": [
-        "ts",
-        "tsx",
-        "js"
-      ],
-      "assetExts": [
-        "json",
-        "db",
-        "mp3",
-        "ttf",
-        "png"
-      ]
-    },
-    "githubUrl": "https://github.com/tyndale/stepmobile",
-    "hooks": {
-      "postPublish": [
-        {
-          "file": "sentry-expo/upload-sourcemaps",
-          "config": {
-            "organization": "tyndale-house-uk",
-            "project": "step-bible",
-            "authToken": "af85f774dc0541708fb2fc1ef188fdaeb93305d255284b48a97bd99635b1fd52"
-          }
-        }
-      ]
-    },
     "extra": {
       "eas": {
         "projectId": "99da7c00-c09a-11e9-89ae-6d0b082b081b"
       }
     },
-    "owner": "tyndale-house-uk"
+    "owner": "tyndale-house-uk",
+    "plugins": [
+      "expo-asset",
+      "expo-font",
+      "expo-splash-screen",
+      "expo-sqlite",
+      "expo-status-bar"
+    ]
   }
 }

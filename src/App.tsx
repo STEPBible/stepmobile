@@ -1,84 +1,105 @@
-import * as React from 'react'
-import { createAppContainer } from 'react-navigation'
-import { createStackNavigator } from 'react-navigation-stack'
-import { SafeAreaProvider } from 'react-native-safe-area-context'
-import { StatusBar } from 'react-native'
 import {
-  Provider as PaperProvider,
-  DarkTheme as PaperDark,
-  DefaultTheme as PaperDefault,
-} from 'react-native-paper'
-import { observer } from 'mobx-react/native'
+  DarkTheme as NavigationDark,
+  DefaultTheme as NavigationLight,
+  NavigationContainer,
+} from '@react-navigation/native'
+import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import { StatusBar } from 'expo-status-bar'
+import { observer } from 'mobx-react'
+import * as React from 'react'
+import { MD2DarkTheme, MD2LightTheme, PaperProvider } from 'react-native-paper'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 
 import bibleStore from './BibleStore'
-import HomeScreen from './HomeScreen'
 import BookScreen from './BookScreen'
-import VersionScreen from './VersionScreen'
-import SearchScreen from './SearchScreen'
-import OnboardingScreen from './OnboardingScreen'
+import HomeScreen from './HomeScreen'
 import OfflineLoadingScreen from './OfflineLoadingScreen'
 import OfflineSuccessScreen from './OfflineSuccessScreen'
-import { GlobalContextProvider } from './GlobalContext'
+import OnboardingScreen from './OnboardingScreen'
+import QuickSettings from './QuickSettings'
+import SearchScreen from './SearchScreen'
+import VersionScreen from './VersionScreen'
+import { navigationRef, RootStackParamList } from './navigation'
+import { CrossReferencesSheet, FootnotesSheet, StrongsSheet } from './sheets'
 
-const DefaultTheme = {
-  ...PaperDefault,
+// The app was designed against Paper's Material 2 themes; keep that look.
+const PaperLight = {
+  ...MD2LightTheme,
   roundness: 2,
-  colors: {
-    ...PaperDefault.colors,
-    primary: 'black',
-    text: 'black',
-    accent: '#F9F9F9',
-  },
+  colors: { ...MD2LightTheme.colors, primary: 'black', text: 'black', accent: '#F9F9F9' },
 }
-const DarkTheme = {
-  ...PaperDark,
+const PaperDark = {
+  ...MD2DarkTheme,
   roundness: 2,
-  colors: {
-    ...PaperDark.colors,
-    primary: 'white',
-    text: 'white',
-    accent: '#333333',
-  },
+  colors: { ...MD2DarkTheme.colors, primary: 'white', text: 'white', accent: '#333333' },
 }
 
-@observer
+const Stack = createNativeStackNavigator<RootStackParamList>()
+
+// native iOS sheets (UISheetPresentationController); a bottom sheet on Android
+const sheetOptions = {
+  presentation: 'formSheet',
+  headerShown: false,
+  sheetGrabberVisible: true,
+  sheetCornerRadius: 24,
+} as const
+
 class App extends React.Component<any, any> {
-  async componentDidMount() {
-    await bibleStore.initialize()
+  componentDidMount() {
+    bibleStore.initialize().catch((error) => console.error('initialization failed', error))
   }
+
   render() {
+    const isDark = bibleStore.isDarkTheme
     return (
       <SafeAreaProvider>
-        <GlobalContextProvider>
-          <PaperProvider
-            theme={bibleStore.isDarkTheme ? DarkTheme : DefaultTheme}
-          >
-            <StatusBar hidden={true} />
-            {bibleStore.cacheIsRestored === false ? null : (
-              <AppContainer theme={bibleStore.isDarkTheme ? 'dark' : 'light'} />
-            )}
-          </PaperProvider>
-        </GlobalContextProvider>
+        <PaperProvider theme={isDark ? PaperDark : PaperLight}>
+          <StatusBar hidden />
+          {bibleStore.cacheIsRestored ? (
+            <NavigationContainer ref={navigationRef} theme={isDark ? NavigationDark : NavigationLight}>
+              <Stack.Navigator screenOptions={{ presentation: 'modal' }}>
+                <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+                <Stack.Screen name="Search" component={SearchScreen} options={{ headerShown: false }} />
+                <Stack.Screen name="Books" component={BookScreen} options={{ title: 'Books' }} />
+                <Stack.Screen name="Versions" component={VersionScreen} options={{ title: 'Versions' }} />
+                <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="OfflineLoading"
+                  component={OfflineLoadingScreen}
+                  options={{ headerShown: false, gestureEnabled: false }}
+                />
+                <Stack.Screen
+                  name="Strongs"
+                  component={StrongsSheet}
+                  options={{ ...sheetOptions, sheetAllowedDetents: [0.5, 1] }}
+                />
+                <Stack.Screen
+                  name="CrossReferences"
+                  component={CrossReferencesSheet}
+                  options={{ ...sheetOptions, sheetAllowedDetents: [0.5, 1] }}
+                />
+                <Stack.Screen
+                  name="Footnotes"
+                  component={FootnotesSheet}
+                  options={{ ...sheetOptions, sheetAllowedDetents: 'fitToContents' }}
+                />
+                <Stack.Screen
+                  name="Settings"
+                  component={QuickSettings}
+                  options={{ ...sheetOptions, sheetAllowedDetents: 'fitToContents' }}
+                />
+                <Stack.Screen
+                  name="OfflineSuccess"
+                  component={OfflineSuccessScreen}
+                  options={{ headerShown: false }}
+                />
+              </Stack.Navigator>
+            </NavigationContainer>
+          ) : null}
+        </PaperProvider>
       </SafeAreaProvider>
     )
   }
 }
 
-export default App
-
-const AppStack = createStackNavigator(
-  {
-    Home: HomeScreen,
-    Search: SearchScreen,
-    Books: BookScreen,
-    Versions: VersionScreen,
-    Onboarding: OnboardingScreen,
-    OfflineLoading: OfflineLoadingScreen,
-    OfflineSuccess: OfflineSuccessScreen,
-  },
-  {
-    mode: 'modal',
-  }
-)
-
-const AppContainer = createAppContainer(AppStack)
+export default observer(App)

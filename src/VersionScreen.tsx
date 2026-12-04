@@ -1,14 +1,11 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet } from 'react-native'
 import { TouchableRipple, Text } from 'react-native-paper'
-import { ScrollView } from 'react-native-gesture-handler'
-import { BibleVersionEntity } from '@bible-engine/core'
-import { observer } from 'mobx-react/native'
+import { observer } from 'mobx-react'
 
 import bibleStore from './BibleStore'
 import { BIBLE_MODULES, FontFamily } from './Constants'
 
-@observer
 class VersionScreen extends React.Component<any, any> {
   static navigationOptions = {
     headerTitle: 'Versions',
@@ -17,7 +14,7 @@ class VersionScreen extends React.Component<any, any> {
     versions: [],
   }
 
-  renderDownloadIcon = (version: BibleVersionEntity) => {
+  renderDownloadIcon = () => {
     return null
   }
   render() {
@@ -26,7 +23,7 @@ class VersionScreen extends React.Component<any, any> {
         {BIBLE_MODULES.map((module) => (
           <TouchableRipple
             onPress={() => {
-              this.props.navigation.navigate('Home')
+              this.props.navigation.popToTop()
               bibleStore.changeCurrentBibleVersion(module)
             }}
             underlayColor="#e8eaed"
@@ -68,4 +65,4 @@ const styles = StyleSheet.create({
   },
 })
 
-export default VersionScreen
+export default observer(VersionScreen)

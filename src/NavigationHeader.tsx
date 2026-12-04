@@ -1,31 +1,31 @@
 import React from 'react'
 import { View, StyleSheet, TouchableOpacity } from 'react-native'
-import { withNavigation } from 'react-navigation'
+import { withNavigation } from './withNavigation'
 import { BOOK_DATA } from '@bible-engine/core'
 import { TouchableRipple, IconButton } from 'react-native-paper'
-import { observer } from 'mobx-react/native'
+import { observer } from 'mobx-react'
 import { MaterialIcons } from '@expo/vector-icons'
 
 import Text from './Text'
 import { NAV_BAR_HEIGHT, FontSize, FontFamily } from './Constants'
 import bibleStore from './BibleStore'
+import { openSettings } from './navigation'
 
 interface Props {
   navigation: any
 }
 
-@observer
 class NavigationHeader extends React.Component<Props, {}> {
   render() {
     return (
       <View style={styles.header}>
         <IconButton
-          disabled={bibleStore.showSettings}
           style={styles.header__settings}
-          onPress={bibleStore.toggleSettings}
+          onPress={openSettings}
+          accessibilityLabel="Settings"
           icon="dots-vertical"
           size={25}
-          color="#9b9b9b"
+          iconColor="#9b9b9b"
         />
         <View style={styles.header__chips}>
           <TouchableRipple
@@ -64,7 +64,7 @@ class NavigationHeader extends React.Component<Props, {}> {
           onPress={() => this.props.navigation.navigate('Search')}
           icon="magnify"
           size={25}
-          color="#9b9b9b"
+          iconColor="#9b9b9b"
         />
       </View>
     )
@@ -134,4 +134,4 @@ const styles = StyleSheet.create({
   },
 })
 
-export default withNavigation(NavigationHeader)
+export default withNavigation(observer(NavigationHeader))
