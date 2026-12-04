@@ -245,7 +245,7 @@ class BibleStore {
   getVerseContents = async (refs: IBibleCrossReference[]) => {
     try {
       const verses = await Promise.all(refs.map((ref) => this.bibleEngine!.getPhrases(ref.range as any)))
-      return verses.map((phrases) => phrases.map((phrase) => phrase.content).join(' '))
+      return verses.map(joinPhrases)
     } catch (e) {
       return refs.map(() => '')
     }
@@ -301,6 +301,22 @@ class BibleStore {
     return this.versionUid
   }
 
+}
+
+/**
+ * Joins phrases into running text. Phrases are separated by a space unless either side says
+ * otherwise: punctuation carries `skipSpace: 'before'`, opening quotes `'after'`.
+ */
+export function joinPhrases(phrases: { content: string; skipSpace?: string | null }[]) {
+  let text = ''
+  let noSpaceNext = true
+  for (const phrase of phrases) {
+    const skip = phrase.skipSpace
+    if (!noSpaceNext && skip !== 'before' && skip !== 'both') text += ' '
+    text += phrase.content
+    noSpaceNext = skip === 'after' || skip === 'both'
+  }
+  return text
 }
 
 /** a, b, … z, aa, ab, … */
