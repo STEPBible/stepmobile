@@ -50,8 +50,9 @@ const styles = StyleSheet.create({
     ...getDebugStyles(),
   },
   strongWordText: {
-    borderBottomWidth: 1,
-    borderBottomColor: 'gray',
+    // one underline per platform: iOS draws `textDecorationLine` (set in render) and Android
+    // the border. The New Architecture draws borders on iOS text too, which doubled the line.
+    ...Platform.select({ android: { borderBottomWidth: 1, borderBottomColor: 'gray' } }),
     fontFamily: FontFamily.CARDO,
     fontSize: FontSize.MEDIUM,
     marginBottom: Margin.EXTRA_SMALL,
