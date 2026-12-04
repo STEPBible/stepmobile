@@ -26,11 +26,9 @@ function CrossReference({ crossReferences }: { crossReferences: IBibleCrossRefer
 
 const styles = StyleSheet.create({
   touchable: {
-    marginLeft: -6,
     ...getDebugStyles(),
   },
   text: {
-    paddingLeft: 8,
     marginTop: -5,
     paddingRight: 2,
     textAlignVertical: 'top',

@@ -133,46 +133,52 @@ class HomeScreen extends React.Component<any, any> {
     return <Footnote notes={content.notes} />
   }
 
+  // The gap between words is the right margin of each phrase, and punctuation travels with the
+  // word it belongs to (`leading`/`trailing`); both are set by prepareWordSpacing in BibleStore.
+  phraseSpacing = (content: any) => ({
+    marginRight: content.spaceAfter === false ? 0 : WORD_SPACE * bibleStore.fontScale,
+  })
+
+  renderPunctuation = (text?: string) =>
+    text ? <Text style={bibleStore.scaledFontSize(styles.phraseText)}>{text}</Text> : null
+
   renderPhrase = (content: any, index): any => {
+    if (content.hidden) return null
     if (content.strongs) {
       return (
-        <View style={styles.phrase} key={`strong-${this.itemNum}`}>
+        <View style={[styles.phrase, this.phraseSpacing(content)]} key={`strong-${this.itemNum}`}>
           {this.renderVerseNumber(content)}
           {this.renderCrossReference(content)}
+          {this.renderPunctuation(content.leading)}
           <StrongsWord
             key={`${content.content}-${content.strongs}`}
             phrase={content.content}
             strongs={content.strongs}
           />
+          {this.renderPunctuation(content.trailing)}
           {this.renderFootnote(content)}
         </View>
       )
     }
+    // A phrase without Strong's numbers can hold several words. Each word wraps on its own, with
+    // the phrase's leading/trailing punctuation joined to its first/last word.
+    const words = content.content.split(' ').filter(Boolean)
+    if (!words.length) words.push('')
+    words[0] = (content.leading || '') + words[0]
+    words[words.length - 1] += content.trailing || ''
+    const wordGap = { marginRight: WORD_SPACE * bibleStore.fontScale }
     return (
-      <View style={styles.phrase} key={`phrase-${this.itemNum}`}>
+      <View style={[styles.phrase, this.phraseSpacing(content)]} key={`phrase-${this.itemNum}`}>
         {this.renderVerseNumber(content)}
         {this.renderCrossReference(content)}
-        {content.content.split(' ').map((phrase: string, index) => {
-          let phraseStyle: any = styles.phraseText
-          if (this.isPunctuationChar(phrase)) {
-            phraseStyle = styles.phrasePunctuation
-          }
-          return (
-            <View key={`phrase-${this.itemNum}-${index}`}>
-              <Text style={bibleStore.scaledFontSize(phraseStyle)}>
-                {phrase}
-              </Text>
-            </View>
-          )
-        })
-        }
+        {words.map((word: string, index: number) => (
+          <View key={`phrase-${this.itemNum}-${index}`} style={index < words.length - 1 ? wordGap : null}>
+            <Text style={bibleStore.scaledFontSize(styles.phraseText)}>{word}</Text>
+          </View>
+        ))}
         {this.renderFootnote(content)}
       </View>
     )
-  }
-
-  isPunctuationChar(phrase: string) {
-    return ['.', ',', ':', '?', '!', ';'].includes(phrase.trim().slice(0, 1))
   }
 
   renderFlatlistItem = ({ item, index }) => {
@@ -243,6 +249,8 @@ class HomeScreen extends React.Component<any, any> {
 }
 
 const DEFAULT_NAV_BUTTONS_INSET = 16
+// the gap between words at the default text size; scaled with the font size setting
+const WORD_SPACE = 6
 
 const styles = StyleSheet.create({
   container: {
@@ -263,18 +271,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
   },
   phrase: { flexDirection: 'row', ...getDebugStyles() },
-  phrasePunctuation: {
-    fontFamily: FontFamily.CARDO,
-    fontSize: FontSize.MEDIUM,
-    marginBottom: Margin.EXTRA_SMALL,
-    marginRight: 3,
-  },
   phraseText: {
     fontFamily: FontFamily.CARDO,
     fontSize: FontSize.MEDIUM,
     marginBottom: Margin.EXTRA_SMALL,
-    marginLeft: 3,
-    marginRight: 3,
   },
   paragraph: {
     flexDirection: 'row',

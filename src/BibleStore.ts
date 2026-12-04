@@ -221,6 +221,7 @@ class BibleStore {
       chapterContent = [{ title: '', type: 'section', contents: chapterContent }]
     }
     letterFootnotes(chapterContent)
+    prepareWordSpacing(chapterContent, this.getCurrentModule(this.versionUid).wordSpacing !== false)
 
     runInAction(() => {
       this.nextRange = nextRange as IBibleReferenceRangeQuery | undefined
@@ -317,6 +318,77 @@ export function joinPhrases(phrases: { content: string; skipSpace?: string | nul
     noSpaceNext = skip === 'after' || skip === 'both'
   }
   return text
+}
+
+// Punctuation that closes onto the word before it, and that opens onto the word after it
+// (including full-width Chinese marks). The flags in the data aren't reliable for phrases that mix
+// both, such as ", “", so the text itself decides.
+const CLOSING = '.,;:!?)\\]}”’»…—，。、；：！？）」』》〉'
+const OPENING = '“‘«(\\[{（「『《〈'
+const LEADING_CLOSING = new RegExp(`^\\s*([${CLOSING}]+)\\s*`)
+const TRAILING_OPENING = new RegExp(`\\s*([${OPENING}]+)\\s*$`)
+
+const isPhrase = (item: any) => item.type === 'phrase' || (!item.type && typeof item.content === 'string')
+/** a phrase that marks something besides its text, so it can't simply disappear when emptied */
+const isAnchored = (phrase: any) =>
+  !!(phrase.strongs || phrase.notes?.length || phrase.crossReferences?.length || phrase.numbering)
+
+/**
+ * Prepares a chapter's phrases for the reader, in reading order:
+ * - closing punctuation at the start of a phrase moves to the previous phrase (`trailing`), and
+ *   opening punctuation at its end moves to the next (`leading`), so punctuation stays on the
+ *   word it belongs to: never alone at the start of a line, never with a space before it;
+ * - `spaceAfter` says whether a gap follows the phrase: not when the version is written without
+ *   word spacing (Chinese), nor when a dash joins two words.
+ * A phrase left with no text and nothing else to show is marked `hidden`.
+ */
+function prepareWordSpacing(contents: any[], spaced: boolean) {
+  const phrases: any[] = []
+  const collect = (items: any[]) => {
+    for (const item of items || []) {
+      if (isPhrase(item)) phrases.push(item)
+      else collect(item.contents)
+    }
+  }
+  collect(contents)
+
+  let previous: any
+  phrases.forEach((phrase, index) => {
+    const leadingClose = phrase.content.match(LEADING_CLOSING)
+    // a verse number belongs before everything in its verse, so it keeps its punctuation
+    if (leadingClose && previous && !phrase.numbering) {
+      previous.trailing = (previous.trailing || '') + leadingClose[1]
+      phrase.content = phrase.content.slice(leadingClose[0].length)
+    }
+    const next = phrases[index + 1]
+    const trailingOpen = phrase.content.match(TRAILING_OPENING)
+    if (trailingOpen && next && !next.numbering) {
+      next.leading = trailingOpen[1] + (next.leading || '')
+      phrase.content = phrase.content.slice(0, phrase.content.length - trailingOpen[0].length)
+    }
+    // Notes on punctuation that moved (the KJV puts footnotes on the full stop) go with it,
+    // so the marker stays after the punctuation instead of wrapping on its own.
+    if (
+      !phrase.content &&
+      !phrase.leading &&
+      previous &&
+      phrase.notes?.length &&
+      !phrase.strongs &&
+      !phrase.crossReferences?.length &&
+      !phrase.numbering
+    ) {
+      previous.notes = [...(previous.notes || []), ...phrase.notes]
+      phrase.notes = []
+    }
+    phrase.hidden = !phrase.content && !phrase.leading && !isAnchored(phrase)
+    if (!phrase.hidden) previous = phrase
+  })
+
+  const visible = phrases.filter((phrase) => !phrase.hidden)
+  visible.forEach((phrase) => {
+    const text = `${phrase.leading || ''}${phrase.content}${phrase.trailing || ''}`
+    phrase.spaceAfter = spaced && !/[—–-]$/.test(text)
+  })
 }
 
 /** a, b, … z, aa, ab, … */

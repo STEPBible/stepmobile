@@ -56,8 +56,6 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.CARDO,
     fontSize: FontSize.MEDIUM,
     marginBottom: Margin.EXTRA_SMALL,
-    marginLeft: 3,
-    marginRight: 3,
   },
 })
 

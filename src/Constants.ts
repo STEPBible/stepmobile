@@ -71,6 +71,8 @@ export interface BibleModule {
   database: BundledDatabase
   hebrewLexicons: string[]
   greekLexicons: string[]
+  /** false for scripts written without spaces between words, such as Chinese */
+  wordSpacing?: boolean
 }
 
 export interface LexiconModule {
@@ -93,6 +95,7 @@ export const BIBLE_MODULES: BibleModule[] = [
     uid: '和合本 (简)',
     title: '和合本 (简体字)',
     database: { filename: 'cuvs_v2.db', assetId: require('../assets/cuvs_v2.db') },
+    wordSpacing: false,
     hebrewLexicons: ['@zh_Definition'],
     greekLexicons: ['@zh_Definition'],
   },

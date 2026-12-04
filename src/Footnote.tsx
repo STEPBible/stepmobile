@@ -27,11 +27,10 @@ function Footnote({ notes }: { notes: IBibleNote[] }) {
 
 const styles = StyleSheet.create({
   touchable: {
-    marginLeft: -4,
+    marginLeft: 1,
   },
   text: {
     marginTop: -4,
-    paddingRight: 7,
     textAlignVertical: 'top',
     fontSize: FontSize.SMALL,
     color: Color.TYNDALE_BLUE,
