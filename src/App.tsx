@@ -54,7 +54,10 @@ class App extends React.Component<any, any> {
     return (
       <SafeAreaProvider>
         <PaperProvider theme={isDark ? PaperDark : PaperLight}>
-          <StatusBar hidden />
+          {/* Shown, not hidden: phones keep the camera cutout's inset either way, so a hidden status
+              bar only leaves an empty band. Icons follow the app's theme, which can differ from
+              the system's (the Light/Dark setting). */}
+          <StatusBar style={isDark ? 'light' : 'dark'} />
           {bibleStore.cacheIsRestored ? (
             <NavigationContainer ref={navigationRef} theme={isDark ? NavigationDark : NavigationLight}>
               <Stack.Navigator screenOptions={{ presentation: 'modal' }}>
