@@ -1,5 +1,6 @@
 import React from 'react'
 import { MaterialIcons } from '@expo/vector-icons'
+import { IBibleSearchResult } from '@bible-engine/core'
 import { ifIphoneX, ifAndroid, ifIOS } from './utils'
 import { IconButton, TouchableRipple } from 'react-native-paper'
 import {
@@ -13,19 +14,16 @@ import {
   Image,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import * as elasticlunr from 'elasticlunr'
-import { observer } from 'mobx-react/native'
+import { observer } from 'mobx-react'
 
 import { Margin, FontSize, FontFamily, Color } from './Constants'
 import bibleStore from './BibleStore'
-import JsonAsset from './JsonAsset'
 import Text from './Text'
 
 const DEVICE_WIDTH = Dimensions.get('window').width
 const DEVICE_HEIGHT = Dimensions.get('window').height
 
-@observer
-class SearchScreen extends React.Component<{}, {}> {
+class SearchScreen extends React.Component<any, any> {
   static navigationOptions = {
     headerShown: false,
   }
@@ -33,48 +31,63 @@ class SearchScreen extends React.Component<{}, {}> {
     searchInputText: '',
     verseSearchResults: [],
   }
-  lunrSearchEngine: any
-  searchIndex: any
   textInput: any
+  backHandler?: { remove: () => void }
+  searchRequest = 0
+  searchTimer?: ReturnType<typeof setTimeout>
 
   async componentDidMount() {
     requestAnimationFrame(() => {
       this.textInput.focus()
     })
-    bibleStore.loadSearchIndex()
-    const asset: JsonAsset = await bibleStore.searchIndexAsset
-    this.searchIndex = asset.json
-    this.lunrSearchEngine = elasticlunr.Index.load(this.searchIndex)
-    BackHandler.addEventListener('hardwareBackPress', this.endSearch)
+    this.backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      this.endSearch()
+      return true
+    })
   }
 
   componentWillUnmount() {
-    BackHandler.removeEventListener('hardwareBackPress', this.endSearch)
+    this.backHandler?.remove()
+    clearTimeout(this.searchTimer)
   }
 
+  // The input is uncontrolled: feeding `value` back from state lets a busy JS thread overwrite
+  // keystrokes the user has already typed. Searching waits for a pause in typing.
   updateSearch = (searchInputText: string) => {
-    this.setState({ ...this.state, searchInputText }, () => {
-      if (!this.lunrSearchEngine) return
-      const results = this.lunrSearchEngine.search(searchInputText, {})
-      const refs = results.map(result => result.ref)
-      const verseSearchResults = refs.map((ref: any) => ({
-        reference: ref,
-        verseContent: this.searchIndex.documentStore.docs[ref].vc,
-        verseNum: this.searchIndex.documentStore.docs[ref].v,
-        versionChapterNum: this.searchIndex.documentStore.docs[ref].c,
-        bookOsisId: this.searchIndex.documentStore.docs[ref].b,
-      }))
-      this.setState({ ...this.state, verseSearchResults })
-    })
+    this.setState({ searchInputText })
+    clearTimeout(this.searchTimer)
+    this.searchTimer = setTimeout(() => this.runSearch(searchInputText), 200)
+  }
+
+  runSearch = (searchInputText: string) => {
+    // ignore results of a query that was superseded while it ran
+    const request = ++this.searchRequest
+    bibleStore
+      .search(searchInputText)
+      .then((results: IBibleSearchResult[]) => {
+        if (request !== this.searchRequest) return
+        const verseSearchResults = results.map((result) => {
+          const book = bibleStore.books.find((book) => book.number === result.versionBook)
+          return {
+            reference: `${book?.title || ''} ${result.versionChapter}:${result.versionVerse}`,
+            verseContent: result.content.replace(/<\/?b>/g, ''),
+            versionChapterNum: result.versionChapter,
+            bookOsisId: book?.osisId || bibleStore.bookOsisId,
+          }
+        })
+        this.setState({ verseSearchResults })
+      })
+      .catch((error) => console.warn('search failed', error))
   }
 
   endSearch = () => {
     Keyboard.dismiss()
-    this.props.navigation.goBack(null)
+    this.props.navigation.goBack()
   }
 
   onSearchResultPress = item => {
     bibleStore.updateCurrentBibleReference({
+      versionUid: bibleStore.versionUid,
       versionChapterNum: item.versionChapterNum,
       bookOsisId: item.bookOsisId,
     })
@@ -110,6 +123,9 @@ class SearchScreen extends React.Component<{}, {}> {
   )
 
   onClearTextTap = () => {
+    clearTimeout(this.searchTimer)
+    this.searchRequest++
+    this.textInput?.clear()
     this.setState({
       ...this.state,
       searchInputText: '',
@@ -124,7 +140,7 @@ class SearchScreen extends React.Component<{}, {}> {
     return (
       <IconButton
         icon="close"
-        color="#888889"
+        iconColor="#888889"
         size={30}
         style={styles.search__input__clear}
         onPress={this.onClearTextTap}
@@ -157,7 +173,7 @@ class SearchScreen extends React.Component<{}, {}> {
         <View style={styles.search}>
           <IconButton
             icon="arrow-left"
-            color="#888889"
+            iconColor="#888889"
             size={30}
             style={styles.search__input__icon}
             onPress={this.endSearch}
@@ -175,8 +191,8 @@ class SearchScreen extends React.Component<{}, {}> {
             underlineColorAndroid={'#fff'}
             selectionColor={Color.TYNDALE_BLUE}
             autoCorrect={false}
+            autoCapitalize="none"
             onChangeText={this.updateSearch}
-            value={this.state.searchInputText}
           />
           {this.renderClearIcon()}
         </View>
@@ -271,4 +287,4 @@ const styles = StyleSheet.create({
   },
 })
 
-export default SearchScreen
+export default observer(SearchScreen)

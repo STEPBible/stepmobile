@@ -1,23 +1,21 @@
-const { getDefaultConfig } = require('@expo/metro-config');
+const path = require('path')
+const { getDefaultConfig } = require('expo/metro-config')
 
-const config = getDefaultConfig(__dirname);
+const config = getDefaultConfig(__dirname)
 
-config.resolver.assetExts.push('db', 'ttf', 'png');
-config.resolver.resolverMainFields.push('browser', 'main');
-config.resolver.sourceExts.push('cjs', 'jsx', 'js', 'json', 'ts', 'tsx');
+// bundled SQLite databases (see src/Constants.ts)
+config.resolver.assetExts.push('db')
 
-config.transformer.minifierPath = 'metro-minify-terser';
-config.transformer.minifierConfig = {
-  // https://www.npmjs.com/package/terser#mangle-options
-  ecma: 8,
-  keep_classnames: true,
-  keep_fnames: true,
-  module: true,
-  mangle: {
-    module: true,
-    keep_classnames: true,
-    keep_fnames: true,
-  },
-};
+const fileMigrationProviderShim = path.resolve(__dirname, 'shims/kysely-file-migration-provider.js')
+const defaultResolveRequest = config.resolver.resolveRequest
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (
+    moduleName.endsWith('file-migration-provider.js') &&
+    context.originModulePath.includes(`${path.sep}kysely${path.sep}`)
+  ) {
+    return { type: 'sourceFile', filePath: fileMigrationProviderShim }
+  }
+  return (defaultResolveRequest || context.resolveRequest)(context, moduleName, platform)
+}
 
-module.exports = config;
+module.exports = config

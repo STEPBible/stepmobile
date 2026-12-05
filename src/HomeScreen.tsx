@@ -1,6 +1,6 @@
 import { IBibleContent, IBiblePhrase } from '@bible-engine/core'
 import { observe } from 'mobx'
-import { observer } from 'mobx-react/native'
+import { observer } from 'mobx-react'
 import React from 'react'
 import { Dimensions, FlatList, StyleSheet, View } from 'react-native'
 import { FAB } from 'react-native-paper'
@@ -14,25 +14,20 @@ import CrossReference from './CrossReference'
 import Footnote from './Footnote'
 import LoadingScreen from './LoadingScreen'
 import NavigationHeader from './NavigationHeader'
-import QuickSettings from './QuickSettings'
 import StrongsWord from './StrongsWord'
 import Text from './Text'
 
 
-@observer
-class HomeScreen extends React.Component<{}, {}> {
+class HomeScreen extends React.Component<any, any> {
   static navigationOptions = {
     headerShown: false,
   }
   flatListRef: any
-  settingsRef = React.createRef()
   itemNum = 0
 
   state = {
     fontScale: 1,
     chapterSections: [],
-    previousRange: {},
-    nextRange: {},
   }
 
   constructor(props) {
@@ -41,18 +36,11 @@ class HomeScreen extends React.Component<{}, {}> {
       const hasLaunched = !!value;
       if (!hasLaunched) {
         props.navigation.navigate('OfflineLoading')
-        bibleStore.loadSearchIndex()
       }
     })
   }
 
   async componentDidMount() {
-    observe(bibleStore, 'nextRange', (value) => {
-      this.setState({ ...this.state, previousRange: value.newValue })
-    })
-    observe(bibleStore, 'previousRange', (value) => {
-      this.setState({ ...this.state, previousRange: value.newValue })
-    })
     observe(bibleStore, 'chapterSections', (value) => {
       this.setState({ ...this.state, chapterSections: value.newValue })
       this.scrollToTop()
@@ -66,8 +54,6 @@ class HomeScreen extends React.Component<{}, {}> {
       ...this.state,
       fontScale: bibleStore.fontScale,
       chapterSections: bibleStore.chapterSections,
-      nextRange: bibleStore.nextRange,
-      previousRange: bibleStore.previousRange,
     })
   }
 
@@ -132,7 +118,6 @@ class HomeScreen extends React.Component<{}, {}> {
     return (
       <CrossReference
         crossReferences={content.crossReferences}
-        database={this.props.database}
       />
     )
   }
@@ -148,46 +133,52 @@ class HomeScreen extends React.Component<{}, {}> {
     return <Footnote notes={content.notes} />
   }
 
+  // The gap between words is the right margin of each phrase, and punctuation travels with the
+  // word it belongs to (`leading`/`trailing`); both are set by prepareWordSpacing in BibleStore.
+  phraseSpacing = (content: any) => ({
+    marginRight: content.spaceAfter === false ? 0 : WORD_SPACE * bibleStore.fontScale,
+  })
+
+  renderPunctuation = (text?: string) =>
+    text ? <Text style={bibleStore.scaledFontSize(styles.phraseText)}>{text}</Text> : null
+
   renderPhrase = (content: any, index): any => {
+    if (content.hidden) return null
     if (content.strongs) {
       return (
-        <View style={styles.phrase} key={`strong-${this.itemNum}`}>
+        <View style={[styles.phrase, this.phraseSpacing(content)]} key={`strong-${this.itemNum}`}>
           {this.renderVerseNumber(content)}
           {this.renderCrossReference(content)}
+          {this.renderPunctuation(content.leading)}
           <StrongsWord
             key={`${content.content}-${content.strongs}`}
             phrase={content.content}
             strongs={content.strongs}
           />
+          {this.renderPunctuation(content.trailing)}
           {this.renderFootnote(content)}
         </View>
       )
     }
+    // A phrase without Strong's numbers can hold several words. Each word wraps on its own, with
+    // the phrase's leading/trailing punctuation joined to its first/last word.
+    const words = content.content.split(' ').filter(Boolean)
+    if (!words.length) words.push('')
+    words[0] = (content.leading || '') + words[0]
+    words[words.length - 1] += content.trailing || ''
+    const wordGap = { marginRight: WORD_SPACE * bibleStore.fontScale }
     return (
-      <View style={styles.phrase} key={`phrase-${this.itemNum}`}>
+      <View style={[styles.phrase, this.phraseSpacing(content)]} key={`phrase-${this.itemNum}`}>
         {this.renderVerseNumber(content)}
         {this.renderCrossReference(content)}
-        {content.content.split(' ').map((phrase: string, index) => {
-          let phraseStyle: any = styles.phraseText
-          if (this.isPunctuationChar(phrase)) {
-            phraseStyle = styles.phrasePunctuation
-          }
-          return (
-            <View key={`phrase-${this.itemNum}-${index}`}>
-              <Text style={bibleStore.scaledFontSize(phraseStyle)}>
-                {phrase}
-              </Text>
-            </View>
-          )
-        })
-        }
+        {words.map((word: string, index: number) => (
+          <View key={`phrase-${this.itemNum}-${index}`} style={index < words.length - 1 ? wordGap : null}>
+            <Text style={bibleStore.scaledFontSize(styles.phraseText)}>{word}</Text>
+          </View>
+        ))}
         {this.renderFootnote(content)}
       </View>
     )
-  }
-
-  isPunctuationChar(phrase: string) {
-    return ['.', ',', ':', '?', '!', ';'].includes(phrase.trim().slice(0, 1))
   }
 
   renderFlatlistItem = ({ item, index }) => {
@@ -201,6 +192,10 @@ class HomeScreen extends React.Component<{}, {}> {
   }
 
   render() {
+    // read observables here: reads inside the safe-area Consumer's render prop aren't tracked
+    const showChapterButtons = bibleStore.fontsAreReady
+    const hasPreviousChapter = showChapterButtons && !!bibleStore.previousRange
+    const hasNextChapter = showChapterButtons && !!bibleStore.nextRange
     return (
       <SafeAreaInsetsContext.Consumer>
         {insets => (
@@ -209,8 +204,10 @@ class HomeScreen extends React.Component<{}, {}> {
             <NavigationHeader />
             <FlatList
               data={this.state.chapterSections}
-              ref={ref => (this.flatListRef = ref)}
-              renderItem={this.renderItem}
+              ref={ref => {
+          this.flatListRef = ref
+        }}
+              renderItem={this.renderFlatlistItem}
               bounces={false}
               keyExtractor={(item, index) => `flatlist-item-${index}`}
               contentContainerStyle={styles.container}
@@ -219,28 +216,19 @@ class HomeScreen extends React.Component<{}, {}> {
               ListEmptyComponent={LoadingScreen}
             />
             <FAB
-              visible={
-                bibleStore.fontsAreReady &&
-                !bibleStore.showSettings &&
-                !!this.state.previousRange
-              }
-              small
+              visible={hasPreviousChapter}
+              size="small"
               style={this.prevChapterButtonStyle(insets?.bottom || 0)}
               icon="chevron-left"
               onPress={bibleStore.goToPreviousChapter}
             />
             <FAB
-              visible={
-                bibleStore.fontsAreReady &&
-                !bibleStore.showSettings &&
-                !!this.state.nextRange
-              }
-              small
+              visible={hasNextChapter}
+              size="small"
               style={this.nextChapterButtonStyle(insets?.bottom || 0)}
               icon="chevron-right"
               onPress={bibleStore.goToNextChapter}
             />
-            <QuickSettings />
           </React.Fragment>
         )}
       </SafeAreaInsetsContext.Consumer>
@@ -261,6 +249,8 @@ class HomeScreen extends React.Component<{}, {}> {
 }
 
 const DEFAULT_NAV_BUTTONS_INSET = 16
+// the gap between words at the default text size; scaled with the font size setting
+const WORD_SPACE = 6
 
 const styles = StyleSheet.create({
   container: {
@@ -281,18 +271,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
   },
   phrase: { flexDirection: 'row', ...getDebugStyles() },
-  phrasePunctuation: {
-    fontFamily: FontFamily.CARDO,
-    fontSize: FontSize.MEDIUM,
-    marginBottom: Margin.EXTRA_SMALL,
-    marginRight: 3,
-  },
   phraseText: {
     fontFamily: FontFamily.CARDO,
     fontSize: FontSize.MEDIUM,
     marginBottom: Margin.EXTRA_SMALL,
-    marginLeft: 3,
-    marginRight: 3,
   },
   paragraph: {
     flexDirection: 'row',
@@ -326,4 +308,4 @@ const styles = StyleSheet.create({
   },
 })
 
-export default HomeScreen
+export default observer(HomeScreen)
