@@ -1,24 +1,16 @@
-import React, { Component } from 'react'
+import { observer } from 'mobx-react'
+import React from 'react'
+import { StyleSheet } from 'react-native'
 import { Text } from 'react-native-paper'
-import { observer } from 'mobx-react/native'
 
 import bibleStore from './BibleStore'
 
-@observer
-class FontText extends Component<any, any> {
-  render() {
-    if (bibleStore.fontsAreReady) {
-      return <Text {...this.props}>{this.props.children}</Text>
-    }
-    const { style, ...props } = this.props
-    const styleWithoutFontFamily = JSON.parse(JSON.stringify(style))
-    if (styleWithoutFontFamily) delete styleWithoutFontFamily.fontFamily
-    return (
-      <Text style={styleWithoutFontFamily} {...props}>
-        {this.props.children}
-      </Text>
-    )
-  }
+/** Paper's Text, minus custom font families until the bundled fonts have loaded. */
+function FontText(props: React.ComponentProps<typeof Text>) {
+  if (bibleStore.fontsAreReady) return <Text {...props} />
+  const { style, ...rest } = props
+  const { fontFamily, ...styleWithoutFontFamily } = StyleSheet.flatten(style) || {}
+  return <Text {...rest} style={styleWithoutFontFamily} />
 }
 
-export default FontText
+export default observer(FontText)

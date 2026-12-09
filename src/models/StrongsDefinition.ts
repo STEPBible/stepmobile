@@ -1,9 +1,9 @@
-import { DictionaryEntryEntity } from '@bible-engine/core'
+import { IDictionaryEntry } from '@bible-engine/core'
 
 export default class StrongsDefinition {
   static merge(
-    definitions: DictionaryEntryEntity[]
-  ): DictionaryEntryEntity | null {
+    definitions: IDictionaryEntry[]
+  ): IDictionaryEntry | null {
     if (definitions.length === 0) return null
     const validDefinitions = definitions.filter(
       (definition) => definition !== undefined

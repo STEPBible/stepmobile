@@ -15,7 +15,7 @@ import Text from './Text'
 
 const DEVICE_WIDTH = Dimensions.get('window').width
 
-export default class OfflineSuccessScreen extends React.Component {
+export default class OfflineSuccessScreen extends React.Component<any, any> {
   static navigationOptions = {
     headerShown: false,
   }

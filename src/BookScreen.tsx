@@ -1,14 +1,12 @@
 import React from 'react'
 import { View, FlatList, Dimensions, StyleSheet } from 'react-native'
-import hoistNonReactStatics from 'hoist-non-react-statics'
 import ExpandableDrawer from './ExpandableDrawer'
 import bibleStore from './BibleStore'
-import { observer } from 'mobx-react/native'
+import { observer } from 'mobx-react'
 
 const DRAWER_HEIGHT = 52
 
-@observer
-class BookScreen extends React.Component<{}, {}> {
+class BookScreen extends React.Component<any, any> {
   static navigationOptions = {
     headerTitle: 'Books',
   }
@@ -51,7 +49,9 @@ class BookScreen extends React.Component<{}, {}> {
         initialScrollIndex={Math.max(0, this.state.currentBookIndex - 2)}
         keyExtractor={(item, index) => index.toString()}
         getItemLayout={this.getItemLayout}
-        ref={ref => (this.bookListRef = ref)}
+        ref={ref => {
+          this.bookListRef = ref
+        }}
         renderItem={({ item, index }) => (
           <ExpandableDrawer
             item={item}
@@ -74,4 +74,4 @@ const styles = StyleSheet.create({
   },
 })
 
-export default BookScreen
+export default observer(BookScreen)

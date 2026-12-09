@@ -8,12 +8,12 @@ import {
 } from 'react-native'
 import { IBibleBookEntity } from '@bible-engine/core'
 import { TouchableRipple } from 'react-native-paper'
-import { withNavigation } from 'react-navigation'
+import { withNavigation } from './withNavigation'
 
 import { FontFamily, FontSize, getDebugStyles } from './Constants'
 import Text from './Text'
 import bibleStore from './BibleStore'
-import { observer } from 'mobx-react/native'
+import { observer } from 'mobx-react'
 
 const DEVICE_WIDTH = Dimensions.get('window').width
 const DRAWER_WIDTH = DEVICE_WIDTH
@@ -21,8 +21,8 @@ const DRAWER_HEIGHT = 52
 const CELL_WIDTH = DRAWER_WIDTH / 5 - 4
 
 interface Props {
+  navigation?: any
   item: IBibleBookEntity
-  drawerStyle: any
   index: number
   open: boolean
   isCurrentBook: boolean
@@ -30,7 +30,6 @@ interface Props {
 }
 interface State {}
 
-@observer
 class ExpandableDrawer extends React.Component<Props, State> {
   onBookPress = () => {
     const animation = LayoutAnimation.create(150, 'easeInEaseOut', 'opacity')
@@ -50,10 +49,7 @@ class ExpandableDrawer extends React.Component<Props, State> {
   renderChapterNums = () => (
     <ScrollView>
       <View style={styles.verses}>
-        {Array.apply(null, { length: this.props.item.chaptersCount.length + 1 })
-          .map(Number.call, Number)
-          .slice(1)
-          .map(this.renderChapterNum)}
+        {this.props.item.chaptersCount.map((_, index) => this.renderChapterNum(index + 1, index))}
       </View>
     </ScrollView>
   )
@@ -148,4 +144,4 @@ const styles = StyleSheet.create({
   },
 })
 
-export default withNavigation(ExpandableDrawer)
+export default withNavigation(observer(ExpandableDrawer))
