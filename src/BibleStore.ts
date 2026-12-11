@@ -239,7 +239,9 @@ class BibleStore {
 
   loadAnotherSection = () => {
     if (this.notAllSectionsAreLoaded) {
-      this.chapterSections.push(this.chapterContent[this.chapterSections.length])
+      // assign a new array (not push) so HomeScreen's observe() sees the change and re-renders;
+      // otherwise a chapter whose first sections don't fill the screen never loads more
+      this.chapterSections = this.chapterContent.slice(0, this.chapterSections.length + 1)
     }
   }
 
