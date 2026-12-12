@@ -43,7 +43,8 @@ class HomeScreen extends React.Component<any, any> {
   async componentDidMount() {
     observe(bibleStore, 'chapterSections', (value) => {
       this.setState({ ...this.state, chapterSections: value.newValue })
-      this.scrollToTop()
+      // only a new chapter (not another section appended to it) resets the scroll position
+      if (!value.newValue || value.newValue.length <= 1) this.scrollToTop()
     })
     observe(bibleStore, 'fontScale', () => {
       // This component doesnt react to BibleStore.fontScale updates, for some reason
@@ -185,6 +186,25 @@ class HomeScreen extends React.Component<any, any> {
     return this.renderItem(item, index)
   }
 
+  // FlatList only reports "end reached" once per content length, so a chapter whose first sections
+  // don't fill the screen (e.g. Luke 6 on a tablet) would never load more. Keep loading sections
+  // until the content is taller than the viewport, so the list becomes scrollable.
+  listHeight = 0
+  contentHeight = 0
+  loadMoreIfListIsNotFull = () => {
+    if (this.listHeight > 0 && this.contentHeight > 0 && this.contentHeight < this.listHeight) {
+      bibleStore.loadAnotherSection()
+    }
+  }
+  onListLayout = (event: any) => {
+    this.listHeight = event.nativeEvent.layout.height
+    this.loadMoreIfListIsNotFull()
+  }
+  onListContentSizeChange = (_width: number, height: number) => {
+    this.contentHeight = height
+    this.loadMoreIfListIsNotFull()
+  }
+
   scrollToTop = () => {
     if (this.flatListRef) {
       this.flatListRef.scrollToOffset({ animated: false, offset: 0 })
@@ -212,6 +232,8 @@ class HomeScreen extends React.Component<any, any> {
               keyExtractor={(item, index) => `flatlist-item-${index}`}
               contentContainerStyle={styles.container}
               onEndReached={bibleStore.loadAnotherSection}
+              onLayout={this.onListLayout}
+              onContentSizeChange={this.onListContentSizeChange}
               showsVerticalScrollIndicator={false}
               ListEmptyComponent={LoadingScreen}
             />
