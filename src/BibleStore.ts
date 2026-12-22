@@ -51,7 +51,6 @@ class BibleStore {
   isDarkTheme = Appearance.getColorScheme() === 'dark'
   loading = false
   fontsAreReady = false
-  showStrongs = true
   cacheIsRestored = false
 
   private bibleEngine?: BibleEngine
@@ -72,7 +71,6 @@ class BibleStore {
       isDarkTheme: observable,
       loading: observable,
       fontsAreReady: observable,
-      showStrongs: observable,
       cacheIsRestored: observable,
       setTheme: action,
       setIsDarkTheme: action,
@@ -204,7 +202,6 @@ class BibleStore {
       versionUid: this.versionUid,
     }
     runInAction(() => {
-      this.showStrongs = false
       this.versionChapterNum = rangeQuery.versionChapterNum || this.DEFAULT_CHAPTER
       this.bookOsisId = rangeQuery.bookOsisId
       this.chapterContent = []
@@ -229,8 +226,6 @@ class BibleStore {
       this.chapterContent = chapterContent
       this.chapterSections = chapterContent.slice(0, 1)
     })
-
-    setTimeout(() => runInAction(() => (this.showStrongs = true)), 100)
   }
 
   get notAllSectionsAreLoaded() {
