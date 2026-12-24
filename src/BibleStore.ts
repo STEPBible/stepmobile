@@ -3,6 +3,7 @@ import {
   BibleEngine,
   IBibleBookEntity,
   IBibleCrossReference,
+  IBibleReferenceRange,
   IBibleReferenceRangeQuery,
   IBibleSearchResult,
   IDictionaryEntry,
@@ -29,6 +30,15 @@ const PERSISTED_KEYS = [
   'theme',
 ] as const
 
+const CHAPTER_CACHE_SIZE = 6
+const PREFETCH_DELAY_MS = 300
+
+interface PreparedChapter {
+  chapterContent: any[]
+  nextRange?: IBibleReferenceRange
+  previousRange?: IBibleReferenceRange
+}
+
 class BibleStore {
   DEFAULT_BOOK = 'Matt'
   DEFAULT_CHAPTER = 1
@@ -54,6 +64,9 @@ class BibleStore {
   cacheIsRestored = false
 
   private bibleEngine?: BibleEngine
+  // prepared chapters by version/book/chapter, so moving to a neighbouring chapter skips the read
+  private chapterCache = new Map<string, Promise<PreparedChapter>>()
+  private latestChapterRequest = 0
   private lexiconEngine?: BibleEngine
 
   constructor() {
@@ -64,7 +77,8 @@ class BibleStore {
       fontScale: observable,
       theme: observable,
       chapterContent: observable.ref,
-      chapterSections: observable,
+      // always replaced, never mutated, and the phrases inside need no per-object tracking
+      chapterSections: observable.ref,
       books: observable.ref,
       nextRange: observable.ref,
       previousRange: observable.ref,
@@ -140,6 +154,7 @@ class BibleStore {
       this.chapterSections = []
       this.versionUid = module.uid
     })
+    this.chapterCache.clear()
     const [bibleEngine, lexiconEngine] = await Promise.all([
       getBibleEngine(module.database),
       getBibleEngine(LEXICON_MODULE.database),
@@ -208,17 +223,10 @@ class BibleStore {
       this.chapterSections = []
     })
 
-    const chapter = await this.bibleEngine.getFullDataForReferenceRange(rangeQuery, true)
-
-    let chapterContent: any = chapter.content.contents
-    const { nextRange, previousRange } = chapter.contextRanges.normalizedChapter
-
-    if (chapterContent?.[0] && typeof chapterContent[0].content === 'string') {
-      // a chapter without sections or paragraphs (e.g. CUV) arrives as bare phrases
-      chapterContent = [{ title: '', type: 'section', contents: chapterContent }]
-    }
-    letterFootnotes(chapterContent)
-    prepareWordSpacing(chapterContent, this.getCurrentModule(this.versionUid).wordSpacing !== false)
+    const request = ++this.latestChapterRequest
+    const { chapterContent, nextRange, previousRange } = await this.loadChapter(rangeQuery)
+    // the reader moved on while this chapter was loading
+    if (request !== this.latestChapterRequest) return
 
     runInAction(() => {
       this.nextRange = nextRange as IBibleReferenceRangeQuery | undefined
@@ -226,6 +234,64 @@ class BibleStore {
       this.chapterContent = chapterContent
       this.chapterSections = chapterContent.slice(0, 1)
     })
+
+    this.prefetchNeighbouringChapters(nextRange, previousRange)
+  }
+
+  /** The chapter ready to render, from the cache when it has been read before. */
+  private loadChapter(rangeQuery: IBibleReferenceRangeQuery): Promise<PreparedChapter> {
+    const key = [
+      this.versionUid,
+      rangeQuery.bookOsisId,
+      rangeQuery.versionChapterNum ?? rangeQuery.normalizedChapterNum,
+    ].join('|')
+    const cached = this.chapterCache.get(key)
+    if (cached) {
+      // refresh its place so the least recently used chapter is the one dropped
+      this.chapterCache.delete(key)
+      this.chapterCache.set(key, cached)
+      return cached
+    }
+    const bibleEngine = this.bibleEngine!
+    const versionUid = this.versionUid
+    const prepared = (async () => {
+      const chapter = await bibleEngine.getFullDataForReferenceRange(rangeQuery, true)
+
+      let chapterContent: any = chapter.content.contents
+      const { nextRange, previousRange } = chapter.contextRanges.normalizedChapter
+
+      if (chapterContent?.[0] && typeof chapterContent[0].content === 'string') {
+        // a chapter without sections or paragraphs (e.g. CUV) arrives as bare phrases
+        chapterContent = [{ title: '', type: 'section', contents: chapterContent }]
+      }
+      letterFootnotes(chapterContent)
+      prepareWordSpacing(chapterContent, this.getCurrentModule(versionUid).wordSpacing !== false)
+      return { chapterContent, nextRange, previousRange }
+    })()
+    // a failed read must not stay cached
+    prepared.catch(() => this.chapterCache.delete(key))
+    this.chapterCache.set(key, prepared)
+    while (this.chapterCache.size > CHAPTER_CACHE_SIZE) {
+      this.chapterCache.delete(this.chapterCache.keys().next().value!)
+    }
+    return prepared
+  }
+
+  /** Reads the chapters either side of the current one once the current one is on screen. */
+  private prefetchNeighbouringChapters(...ranges: (IBibleReferenceRange | undefined)[]) {
+    const versionUid = this.versionUid
+    // after the first paint, so the reads don't compete with rendering the chapter
+    setTimeout(() => {
+      if (versionUid !== this.versionUid) return
+      for (const range of ranges) {
+        if (!range) continue
+        this.loadChapter({
+          versionChapterNum: range.normalizedChapterNum,
+          ...range,
+          versionUid,
+        } as IBibleReferenceRangeQuery).catch(() => {})
+      }
+    }, PREFETCH_DELAY_MS)
   }
 
   get notAllSectionsAreLoaded() {
