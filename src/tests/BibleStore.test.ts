@@ -239,12 +239,43 @@ describe('search', () => {
     ])
   })
 
-  it('treats AND, OR and NOT in capitals as ordinary words', async () => {
+  const places = async (store: { search: (query: string) => Promise<any[]> }, query: string) =>
+    (await store.search(query)).map((r) => `${r.versionBook}:${r.versionChapter}:${r.versionVerse}`)
+
+  it('reads AND in capitals as needing both words', async () => {
     const { store } = await startStore()
-    for (const query of ['AND', 'OR', 'NOT', 'wise AND', 'AND wise', '"NOT"']) {
-      await expect(store.search(query)).resolves.toEqual(await store.search(query.toLowerCase()))
+    expect(await places(store, 'wise AND men')).toEqual(['40:2:1'])
+    // "and" as a word would leave this verse out
+    expect(await places(store, 'wise and')).toEqual([])
+  })
+
+  it('reads OR as needing either word, in the order of the Bible and without repeats', async () => {
+    const { store } = await startStore()
+    expect(await places(store, 'wise OR beginning OR men')).toEqual(['1:1:1', '40:2:1'])
+  })
+
+  it('reads NOT as leaving out verses with the word', async () => {
+    const { store } = await startStore()
+    // Genesis 2:1 goes too: it says "heavens", and words match by their start
+    expect(await places(store, 'the NOT heaven NOT wise')).toEqual(['19:1:1', '40:1:1', '40:3:1'])
+    expect(await places(store, 'the NOT "wise men" OR beginning')).toContain('1:1:1')
+    expect(await places(store, 'the NOT "wise men"')).not.toContain('40:2:1')
+  })
+
+  it('ignores an operator that has no word yet, while the query is being typed', async () => {
+    const { store } = await startStore()
+    for (const query of ['wise AND', 'wise OR', 'wise NOT', 'AND wise', 'OR wise']) {
+      expect(await places(store, query)).toEqual(['40:2:1'])
     }
-    expect(await store.search('wise AND')).toEqual(await store.search('wise and'))
+    for (const query of ['AND', 'OR', 'NOT', 'NOT wise']) {
+      expect(await places(store, query)).toEqual([])
+    }
+  })
+
+  it('treats quoted or lowercase operators as ordinary words', async () => {
+    const { store } = await startStore()
+    expect(await places(store, '"NOT"')).toEqual(await places(store, 'not'))
+    expect(await places(store, '"NOT"')).toContain('19:1:1')
   })
 
   it('returns results in the order of the Bible', async () => {
