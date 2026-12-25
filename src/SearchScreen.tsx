@@ -77,7 +77,11 @@ class SearchScreen extends React.Component<any, any> {
         })
         this.setState({ verseSearchResults })
       })
-      .catch((error) => console.warn('search failed', error))
+      .catch((error) => {
+        console.warn('search failed', error)
+        // don't leave an earlier query's results under this one
+        if (request === this.searchRequest) this.setState({ verseSearchResults: [] })
+      })
   }
 
   endSearch = () => {

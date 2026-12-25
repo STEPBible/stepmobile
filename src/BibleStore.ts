@@ -204,7 +204,9 @@ class BibleStore {
     if (!this.bibleEngine || !query.trim()) return []
     return this.bibleEngine.search({
       versionUid: this.versionUid,
-      query,
+      // the search engine hands words to SQLite full-text search unquoted, where AND, OR and NOT
+      // in capitals are operators and make "wise AND" a syntax error. Matching ignores case.
+      query: query.toLowerCase(),
       pagination: { page: 1, count: 100 },
     })
   }

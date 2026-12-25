@@ -72,6 +72,18 @@ it('clears the results, and cancels a search about to start', async () => {
   expect(search).toHaveBeenCalledTimes(1)
 })
 
+it('removes the earlier results when a search fails', async () => {
+  jest.spyOn(console, 'warn').mockImplementation()
+  search.mockResolvedValueOnce([result('There came wise men', 1)])
+  search.mockRejectedValueOnce(new Error('syntax error'))
+  await openSearch()
+  await type('wise')
+  await wait(200)
+  await type('wise men')
+  await wait(200)
+  expect(screen.queryByText('There came wise men')).toBeNull()
+})
+
 it('survives a search that fails', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation()
   search.mockRejectedValueOnce(new Error('syntax error'))

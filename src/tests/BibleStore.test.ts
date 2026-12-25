@@ -239,6 +239,14 @@ describe('search', () => {
     ])
   })
 
+  it('treats AND, OR and NOT in capitals as ordinary words', async () => {
+    const { store } = await startStore()
+    for (const query of ['AND', 'OR', 'NOT', 'wise AND', 'AND wise', '"NOT"']) {
+      await expect(store.search(query)).resolves.toEqual(await store.search(query.toLowerCase()))
+    }
+    expect(await store.search('wise AND')).toEqual(await store.search('wise and'))
+  })
+
   it('returns results in the order of the Bible', async () => {
     const { store } = await startStore()
     const results = await store.search('the')
