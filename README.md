@@ -77,3 +77,9 @@ For Android, scan the QR code on your phone, or for iOS, have it text a link to 
 
 1. Change color of one of the views; for example, backgroundColor to 'magenta'
 1. Celebrate 😀
+
+Run the automated tests (see [src/tests/README.md](src/tests/README.md)):
+
+```
+yarn test
+```

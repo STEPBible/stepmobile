@@ -1,3 +1,22 @@
+### Automated tests
+
+```
+yarn test            # everything
+yarn test --watch    # rerun what a change affects
+yarn test:coverage   # with a coverage report
+```
+
+They run on Node.js 22.16 or newer, with no phone, simulator or bundled databases.
+
+* `App.test.tsx` drives the whole app through the journeys below. Start here for a new feature.
+* The other tests cover one part each: the store, the database driver, the reader, search.
+* `support/bibles.ts` builds small Bibles and a lexicon in the bundled databases' format. Add
+  verses there when a test needs text the app has to handle.
+
+Only native modules are replaced: SQLite is Node's own, and fonts and screens are stand-ins. So
+layout, native sheets, gestures, copying the real databases and performance still need a phone or
+simulator, using the steps below.
+
 ### QA Instructions
 
 * As a user, I want to access STEP Bible offline, so I can use it in restricted countries or when traveling
