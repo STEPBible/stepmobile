@@ -8,11 +8,6 @@
     ],
     "version": "3.0.13",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash-transparent.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#000000"
-    },
     "backgroundColor": "#000000",
     "userInterfaceStyle": "automatic",
     "updates": {
@@ -25,7 +20,11 @@
     },
     "android": {
       "package": "com.tyndale.stepbible",
-      "versionCode": 440030013
+      "versionCode": 440030013,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      }
     },
     "extra": {
       "eas": {
@@ -36,7 +35,14 @@
     "plugins": [
       "expo-asset",
       "expo-font",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-transparent.png",
+          "imageWidth": 98,
+          "backgroundColor": "#ffffff"
+        }
+      ],
       "expo-sqlite",
       "expo-status-bar"
     ]
