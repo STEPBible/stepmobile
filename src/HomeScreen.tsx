@@ -10,7 +10,20 @@ import { AsyncStorageKey, Margin } from './Constants'
 import LoadingScreen from './LoadingScreen'
 import NavigationHeader from './NavigationHeader'
 import ReaderBlock from './ReaderText'
+import useChapterSwipe from './useChapterSwipe'
 
+
+function ChapterSwipeArea({ children }: { children: React.ReactNode }) {
+  const swipeHandlers = useChapterSwipe(
+    bibleStore.goToPreviousChapter,
+    bibleStore.goToNextChapter
+  )
+  return (
+    <View style={styles.swipeArea} {...swipeHandlers}>
+      {children}
+    </View>
+  )
+}
 
 class HomeScreen extends React.Component<any, any> {
   static navigationOptions = {
@@ -89,21 +102,23 @@ class HomeScreen extends React.Component<any, any> {
           <React.Fragment>
             <View style={{ height: insets?.top || 0 }} />
             <NavigationHeader />
-            <FlatList
-              data={this.state.chapterSections}
-              ref={ref => {
-          this.flatListRef = ref
-        }}
-              renderItem={this.renderFlatlistItem}
-              bounces={false}
-              keyExtractor={(item, index) => `flatlist-item-${index}`}
-              contentContainerStyle={styles.container}
-              onEndReached={bibleStore.loadAnotherSection}
-              onLayout={this.onListLayout}
-              onContentSizeChange={this.onListContentSizeChange}
-              showsVerticalScrollIndicator={false}
-              ListEmptyComponent={LoadingScreen}
-            />
+            <ChapterSwipeArea>
+              <FlatList
+                data={this.state.chapterSections}
+                ref={ref => {
+            this.flatListRef = ref
+          }}
+                renderItem={this.renderFlatlistItem}
+                bounces={false}
+                keyExtractor={(item, index) => `flatlist-item-${index}`}
+                contentContainerStyle={styles.container}
+                onEndReached={bibleStore.loadAnotherSection}
+                onLayout={this.onListLayout}
+                onContentSizeChange={this.onListContentSizeChange}
+                showsVerticalScrollIndicator={false}
+                ListEmptyComponent={LoadingScreen}
+              />
+            </ChapterSwipeArea>
             <FAB
               visible={hasPreviousChapter}
               size="small"
@@ -153,6 +168,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
     textAlign: 'center',
+  },
+  swipeArea: {
+    flex: 1,
   },
   chapterButton: {
     position: 'absolute',
