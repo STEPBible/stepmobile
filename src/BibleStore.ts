@@ -18,6 +18,7 @@ import { getBibleEngine } from './Database'
 import Fonts from './Fonts'
 import StrongsDefinition from './models/StrongsDefinition'
 import StrongsNumber from './models/StrongsNumber'
+import { parseSearchQuery, SearchClause } from './searchQuery'
 
 const PERSISTED_STATE_KEY = 'bibleStore:v2'
 
@@ -32,6 +33,12 @@ const PERSISTED_KEYS = [
 
 const CHAPTER_CACHE_SIZE = 6
 const PREFETCH_DELAY_MS = 300
+const SEARCH_RESULT_LIMIT = 100
+// more than any Bible has
+const ALL_VERSES = 50000
+
+const verseKey = (result: IBibleSearchResult) =>
+  `${result.versionBook}:${result.versionChapter}:${result.versionVerse}`
 
 interface PreparedChapter {
   chapterContent: any[]
@@ -201,12 +208,36 @@ class BibleStore {
   }
 
   search = async (query: string): Promise<IBibleSearchResult[]> => {
-    if (!this.bibleEngine || !query.trim()) return []
-    return this.bibleEngine.search({
-      versionUid: this.versionUid,
-      query,
-      pagination: { page: 1, count: 100 },
-    })
+    if (!this.bibleEngine) return []
+    const clauses = parseSearchQuery(query)
+    const matches = await Promise.all(clauses.map((clause) => this.searchClause(clause)))
+    if (matches.length < 2) return matches[0]?.slice(0, SEARCH_RESULT_LIMIT) ?? []
+
+    const verses = new Map(matches.flat().map((result) => [verseKey(result), result]))
+    return [...verses.values()]
+      .sort(
+        (a, b) =>
+          a.versionBook - b.versionBook ||
+          a.versionChapter - b.versionChapter ||
+          a.versionVerse - b.versionVerse
+      )
+      .slice(0, SEARCH_RESULT_LIMIT)
+  }
+
+  private async searchClause({ required, excluded }: SearchClause) {
+    // verses can only be taken away from the complete list of matches, not from its first page
+    const count = excluded.length ? ALL_VERSES : SEARCH_RESULT_LIMIT
+    const find = (query: string) =>
+      this.bibleEngine!.search({
+        versionUid: this.versionUid,
+        query,
+        pagination: { page: 1, count },
+      })
+    const [results, ...unwanted] = await Promise.all(
+      [required, ...excluded.map((word) => `${required} ${word}`)].map(find)
+    )
+    const unwantedVerses = new Set(unwanted.flat().map(verseKey))
+    return results.filter((result) => !unwantedVerses.has(verseKey(result)))
   }
 
   updateCurrentBibleReference = async (range: IBibleReferenceRangeQuery) => {
