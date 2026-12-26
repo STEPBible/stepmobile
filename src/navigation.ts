@@ -16,7 +16,7 @@ export type RootStackParamList = {
 }
 
 export interface SheetPayloads {
-  Strongs: { strongs: string[] }
+  Strongs: { strongs: string[]; onClose?: () => void }
   CrossReferences: { crossReferences: IBibleCrossReference[] }
   Footnotes: { notes: IBibleNote[] }
 }

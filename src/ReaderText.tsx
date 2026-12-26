@@ -37,7 +37,8 @@ const WORD_JOINER = '\u2060'
 const NBSP = '\u00a0'
 // the size of the space after a verse number, which is about a quarter as wide
 const VERSE_NUMBER_GAP = FontSize.MEDIUM * 0.8
-const PRESSED_COLOR = '#C5D8EA'
+// behind the word whose definition is open
+const SELECTED_COLOR = { light: '#C5D8EA', dark: '#2F4A66' }
 
 /** The number of the verse starting at this node, if any. Groups carry numbers as well as phrases. */
 const verseNumbers = (node: any): number[] => {
@@ -169,12 +170,15 @@ interface TextProps extends BlockContext {
   isTitle?: boolean
 }
 
-/** A block of text. Holds which word is being pressed, to highlight it like a button. */
+/**
+ * A block of text. Holds which of its words has its definition open, to highlight it. Nothing is
+ * highlighted on touch-down, so words don't flash when a scroll or swipe starts on them.
+ */
 const ReaderText = observer(function ReaderText({ nodes, numbers = [], poetryLevel, isTitle }: TextProps) {
-  const [pressed, setPressed] = useState<string | undefined>()
+  const [selected, setSelected] = useState<string | undefined>()
   const window = useWindowDimensions()
   const spans: React.ReactNode[] = []
-  const add = { spans, pressed, setPressed }
+  const add = { spans, selected, setSelected }
   numbers.forEach((number, index) => appendVerseNumber(spans, number, `n${index}`))
   nodes.forEach((node, index) => appendSpans(add, node, `${index}`, { italic: isTitle }))
   if (!spans.length) return null
@@ -302,13 +306,13 @@ function formatted(text: string, format: Format, key: string): React.ReactNode {
 
 interface SpanTarget {
   spans: React.ReactNode[]
-  pressed: string | undefined
-  setPressed: (key: string | undefined) => void
+  selected: string | undefined
+  setSelected: (key: string | undefined) => void
 }
 
 function appendSpans(target: SpanTarget, node: any, key: string, format: Format) {
   if (node.hidden) return
-  const { spans, pressed, setPressed } = target
+  const { spans, selected, setSelected } = target
   verseNumbers(node).forEach((number) => appendVerseNumber(spans, number, `${key}v`))
   if (node.type === 'group') {
     ;(node.contents || []).forEach((child: any, index: number) =>
@@ -327,12 +331,15 @@ function appendSpans(target: SpanTarget, node: any, key: string, format: Format)
     spans.push(
       <NativeText
         key={`${key}w`}
-        onPress={() => openSheet('Strongs', { strongs: node.strongs })}
-        onPressIn={() => setPressed(key)}
-        onPressOut={() => setPressed(undefined)}
+        onPress={() => {
+          setSelected(key)
+          openSheet('Strongs', { strongs: node.strongs, onClose: () => setSelected(undefined) })
+        }}
+        // iOS otherwise lays its own grey box over a touched word
+        suppressHighlighting
         accessibilityRole="button"
         accessibilityHint="Shows the original-language word and its definition"
-        style={[underline(), pressed === key && styles.pressed]}
+        style={[underline(), selected === key && selectedStyle()]}
       >
         {word}
       </NativeText>
@@ -359,6 +366,10 @@ const superscript = (value: number) =>
 function Marker({ children }: { children: React.ReactNode }) {
   return <View style={styles.markerBox}>{children}</View>
 }
+
+const selectedStyle = () => ({
+  backgroundColor: SELECTED_COLOR[bibleStore.isDarkTheme ? 'dark' : 'light'],
+})
 
 const underline = () => ({
   textDecorationLine: 'underline' as const,
@@ -400,9 +411,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'baseline',
-  },
-  pressed: {
-    backgroundColor: PRESSED_COLOR,
   },
   // the heading some psalms carry in the text itself, such as "A Psalm of David."
   psalmTitle: {

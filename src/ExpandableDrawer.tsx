@@ -58,7 +58,6 @@ class ExpandableDrawer extends React.Component<Props, State> {
     <TouchableRipple
       onPress={() => this.onChapterPress(num)}
       key={`child-${index}`}
-      underlayColor="#e8eaed"
       style={styles.verses__cell}
     >
       <Text style={styles.verses__cell__text}>{num}</Text>
@@ -77,7 +76,6 @@ class ExpandableDrawer extends React.Component<Props, State> {
         <TouchableRipple
           borderless
           key={this.props.index}
-          underlayColor="#e8eaed"
           style={styles.drawer}
           onPress={this.onBookPress}
         >

@@ -26,7 +26,6 @@ class VersionScreen extends React.Component<any, any> {
               this.props.navigation.popToTop()
               bibleStore.changeCurrentBibleVersion(module)
             }}
-            underlayColor="#e8eaed"
             key={module.uid}
             style={styles.list__item}
           >

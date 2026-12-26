@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { runInAction } from 'mobx'
 import React from 'react'
 
@@ -131,7 +131,10 @@ describe('tapping', () => {
   it('opens the definition of a word that has a Strong’s number', async () => {
     await show(group('paragraph', [phrase('In'), phrase('God', { strongs: ['H0430'] })]))
     await fireEvent.press(screen.getByRole('button', { name: 'God' }))
-    expect(openSheet).toHaveBeenCalledWith('Strongs', { strongs: ['H0430'] })
+    expect(openSheet).toHaveBeenCalledWith(
+      'Strongs',
+      expect.objectContaining({ strongs: ['H0430'] })
+    )
   })
 
   it('offers no definition for other words', async () => {
@@ -139,13 +142,16 @@ describe('tapping', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('highlights a word while it is pressed', async () => {
+  it('highlights a word while its definition is open, not on touch-down', async () => {
     await show(group('paragraph', [phrase('God', { strongs: ['H0430'] })]))
     const highlight = { backgroundColor: '#C5D8EA' }
     const word = () => screen.getByRole('button', { name: 'God' })
     await fireEvent(word(), 'pressIn')
+    expect(word()).not.toHaveStyle(highlight)
+    await fireEvent.press(word())
     expect(word()).toHaveStyle(highlight)
-    await fireEvent(word(), 'pressOut')
+    const [, payload] = jest.mocked(openSheet).mock.lastCall!
+    await act(() => (payload as { onClose: () => void }).onClose())
     expect(word()).not.toHaveStyle(highlight)
   })
 

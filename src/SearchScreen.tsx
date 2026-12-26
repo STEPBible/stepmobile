@@ -103,7 +103,6 @@ class SearchScreen extends React.Component<any, any> {
       onPress={() => {
         this.onSearchResultPress(item)
       }}
-      underlayColor="#d4d4d4"
     >
       <View style={styles.result}>{this.renderSearchResultContent(item)}</View>
     </TouchableRipple>
