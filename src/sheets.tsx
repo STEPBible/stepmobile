@@ -57,6 +57,9 @@ export const StrongsSheet = observer(function StrongsSheet({
   const payload = useSheetPayload<'Strongs'>(route.params.payloadId)
   const [definitions, setDefinitions] = useState<(IDictionaryEntry | null)[] | undefined>()
 
+  // lets the word that opened the sheet drop its highlight
+  useEffect(() => () => payload?.onClose?.(), [payload])
+
   useEffect(() => {
     if (!payload) return
     let current = true

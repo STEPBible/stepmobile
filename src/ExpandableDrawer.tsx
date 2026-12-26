@@ -58,7 +58,6 @@ class ExpandableDrawer extends React.Component<Props, State> {
     <TouchableRipple
       onPress={() => this.onChapterPress(num)}
       key={`child-${index}`}
-      underlayColor="#e8eaed"
       style={styles.verses__cell}
     >
       <Text style={styles.verses__cell__text}>{num}</Text>
@@ -75,9 +74,7 @@ class ExpandableDrawer extends React.Component<Props, State> {
     return (
       <React.Fragment>
         <TouchableRipple
-          borderless
           key={this.props.index}
-          underlayColor="#e8eaed"
           style={styles.drawer}
           onPress={this.onBookPress}
         >
@@ -92,21 +89,8 @@ class ExpandableDrawer extends React.Component<Props, State> {
 const styles = StyleSheet.create({
   drawer: {
     ...getDebugStyles(),
-    borderTopRightRadius: DRAWER_HEIGHT / 2,
-    borderBottomRightRadius: DRAWER_HEIGHT / 2,
-    borderColor: 'white',
     justifyContent: 'center',
     height: DRAWER_HEIGHT,
-    marginRight: 16,
-  },
-  'drawer--open': {
-    borderTopRightRadius: DRAWER_HEIGHT / 2,
-    borderBottomRightRadius: DRAWER_HEIGHT / 2,
-    borderColor: 'white',
-    backgroundColor: '#e8eaed',
-    justifyContent: 'center',
-    height: DRAWER_HEIGHT,
-    marginRight: 16,
   },
   drawer__text: {
     ...getDebugStyles(),
