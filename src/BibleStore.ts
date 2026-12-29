@@ -171,13 +171,18 @@ class BibleStore {
     const books = await bibleEngine.getBooksForVersionUid(module.uid)
     runInAction(() => (this.books = books))
     // the saved book may not exist in this version (e.g. an apocryphal book)
-    const bookOsisId = books.some((book) => book.osisId === this.bookOsisId)
+    // (or one testament only, so the default book may not be there either)
+    const hasBook = (osisId: string) => books.some((book) => book.osisId === osisId)
+    const keepsBook = hasBook(this.bookOsisId)
+    const bookOsisId = keepsBook
       ? this.bookOsisId
-      : this.DEFAULT_BOOK
+      : hasBook(this.DEFAULT_BOOK)
+        ? this.DEFAULT_BOOK
+        : books[0].osisId
     await this.updateCurrentBibleReference({
       versionUid: module.uid,
       bookOsisId,
-      versionChapterNum: this.versionChapterNum,
+      versionChapterNum: keepsBook ? this.versionChapterNum : this.DEFAULT_CHAPTER,
     })
   }
 
@@ -296,7 +301,7 @@ class BibleStore {
         chapterContent = [{ title: '', type: 'section', contents: chapterContent }]
       }
       letterFootnotes(chapterContent)
-      prepareWordSpacing(chapterContent, this.getCurrentModule(versionUid).wordSpacing !== false)
+      prepareWordSpacing(chapterContent, this.getCurrentModule(versionUid))
       return { chapterContent, nextRange, previousRange }
     })()
     // a failed read must not stay cached
@@ -391,6 +396,10 @@ class BibleStore {
     return `${title} ${this.versionChapterNum}`
   }
 
+  get isRightToLeft() {
+    return !!BIBLE_MODULES.find((module) => module.uid === this.versionUid)?.rightToLeft
+  }
+
   get versionUidToDisplay() {
     if (this.cacheIsRestored === false) return undefined
     return this.versionUid
@@ -415,9 +424,9 @@ export function joinPhrases(phrases: { content: string; skipSpace?: string | nul
 }
 
 // Punctuation that closes onto the word before it, and that opens onto the word after it
-// (including full-width Chinese marks). The flags in the data aren't reliable for phrases that mix
+// (including full-width Chinese marks and the Greek raised dot and question mark). The flags in the data aren't reliable for phrases that mix
 // both, such as ", “", so the text itself decides.
-const CLOSING = '.,;:!?)\\]}”’»…—，。、；：！？）」』》〉'
+const CLOSING = '.,;:!?)\\]}”’»…—，。、；：！？）」』》〉\u00b7\u0387\u037e'
 const OPENING = '“‘«(\\[{（「『《〈'
 const LEADING_CLOSING = new RegExp(`^\\s*([${CLOSING}]+)\\s*`)
 const TRAILING_OPENING = new RegExp(`\\s*([${OPENING}]+)\\s*$`)
@@ -433,10 +442,11 @@ const isAnchored = (phrase: any) =>
  *   opening punctuation at its end moves to the next (`leading`), so punctuation stays on the
  *   word it belongs to: never alone at the start of a line, never with a space before it;
  * - `spaceAfter` says whether a gap follows the phrase: not when the version is written without
- *   word spacing (Chinese), nor when a dash joins two words.
+ *   word spacing (Chinese), nor when a dash joins two words, nor inside a written word whose parts
+ *   are separate phrases (Hebrew).
  * A phrase left with no text and nothing else to show is marked `hidden`.
  */
-function prepareWordSpacing(contents: any[], spaced: boolean) {
+function prepareWordSpacing(contents: any[], { wordSpacing, joinsWords }: BibleModule) {
   const phrases: any[] = []
   const collect = (items: any[]) => {
     for (const item of items || []) {
@@ -481,7 +491,8 @@ function prepareWordSpacing(contents: any[], spaced: boolean) {
   const visible = phrases.filter((phrase) => !phrase.hidden)
   visible.forEach((phrase) => {
     const text = `${phrase.leading || ''}${phrase.content}${phrase.trailing || ''}`
-    phrase.spaceAfter = spaced && !/[—–-]$/.test(text)
+    const joined = joinsWords && (phrase.skipSpace === 'after' || phrase.skipSpace === 'both')
+    phrase.spaceAfter = wordSpacing !== false && !joined && !/[—–-]$/.test(text)
   })
 }
 

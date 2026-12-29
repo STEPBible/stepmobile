@@ -73,6 +73,10 @@ export interface BibleModule {
   greekLexicons: string[]
   /** false for scripts written without spaces between words, such as Chinese */
   wordSpacing?: boolean
+  /** words are written from right to left, as in Hebrew */
+  rightToLeft?: boolean
+  /** parts of one written word are separate phrases (Hebrew prefixes), marked by `skipSpace` */
+  joinsWords?: boolean
 }
 
 export interface LexiconModule {
@@ -106,6 +110,24 @@ export const BIBLE_MODULES: BibleModule[] = [
     database: { filename: 'spaRV1909_v2.db', assetId: require('../assets/spaRV1909_v2.db') },
     hebrewLexicons: ['@es_Definition', '@BdbMedDef'],
     greekLexicons: ['@es_Definition', '@MounceMedDef'],
+  },
+  // Built from the OSIS source of STEP's THGNT and THOT modules (`thgnt` and `thot` targets).
+  // THGNT is under copyright, with permission to distribute granted to STEPBible.
+  {
+    uid: 'THGNT',
+    title: 'Tyndale House Greek New Testament',
+    database: { filename: 'thgnt_v1.db', assetId: require('../assets/thgnt_v1.db') },
+    hebrewLexicons: ['@BdbMedDef'],
+    greekLexicons: ['@MounceMedDef'],
+  },
+  {
+    uid: 'THOT',
+    title: 'Translators Hebrew Old Testament',
+    database: { filename: 'thot_v1.db', assetId: require('../assets/thot_v1.db') },
+    hebrewLexicons: ['@BdbMedDef'],
+    greekLexicons: ['@MounceMedDef'],
+    rightToLeft: true,
+    joinsWords: true,
   },
 ]
 

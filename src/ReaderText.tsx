@@ -187,6 +187,7 @@ const ReaderText = observer(function ReaderText({ nodes, numbers = [], poetryLev
   const style = {
     ...bibleStore.scaledFontSize(isTitle ? styles.psalmTitle : styles.text),
     lineHeight: LINE_HEIGHT * scale,
+    ...(bibleStore.isRightToLeft ? styles.rightToLeft : undefined),
   }
   if (poetryLevel === undefined) return <Text style={style}>{spans}</Text>
 
@@ -406,6 +407,10 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: FontFamily.CARDO,
     fontSize: FontSize.MEDIUM,
+  },
+  rightToLeft: {
+    writingDirection: 'rtl',
+    textAlign: 'right',
   },
   wrappedLine: {
     flexDirection: 'row',
